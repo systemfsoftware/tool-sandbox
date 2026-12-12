@@ -19,10 +19,13 @@
       lib = {
         wrapSandboxed = pkgs: import ./lib/wrap-sandboxed.nix pkgs;
         delegationGate = pkgs: import ./lib/delegation-gate.nix pkgs;
+        # A filter that denies mount, umount2, unshare, setns and pivot_root, then runs a command:
+        # the outer sandbox a check needs to prove a hand-built sandbox stands down and fails closed.
+        seccompDenyNs = seccompDenyNs;
         mkSandboxChecks = pkgs: import ./lib/sandbox-checks.nix {
           inherit pkgs;
           wrapSandboxed = self.lib.wrapSandboxed pkgs;
-          seccompDenyNs = seccompDenyNs pkgs;
+          seccompDenyNs = self.lib.seccompDenyNs pkgs;
         };
       };
 
@@ -37,7 +40,7 @@
           delegation-gate = import ./checks/delegation-gate.nix {
             inherit pkgs;
             delegationGate = self.lib.delegationGate pkgs;
-            seccompDenyNs = seccompDenyNs pkgs;
+            seccompDenyNs = self.lib.seccompDenyNs pkgs;
           };
         }
       ) // forEach darwin (pkgs: {

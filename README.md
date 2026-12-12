@@ -80,6 +80,8 @@ esac
 
 `wrapSandboxed` calls the same gate.
 
+To check such a sandbox, `lib.seccompDenyNs pkgs` builds `bin/seccomp-deny-ns COMMAND [ARG]...`. It runs the command under a filter that denies the namespace calls, like an outer agent sandbox. Under it, your wrapper should stand down with `SANDBOX_DELEGATED=1` and fail closed without it. Outside it, the gate exits 126 when the signal is set.
+
 ## Checks
 
 `mkSandboxChecks` returns four check derivations for a wrapped probe:
