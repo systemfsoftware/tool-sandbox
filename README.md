@@ -53,7 +53,7 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 | `name` | required | The executable's name. |
 | `binary` | required | Absolute path of the real executable. |
 | `cwdAccess` | `"ro"` | `"ro"`, `"rw"`, or `"none"`: how the working directory is mounted. |
-| `cwdRequired` | `false` | Refuse to run from `/`, `$HOME`, or a path outside `[A-Za-z0-9_/.-]`. Otherwise the tool runs without the directory. A stand-down always refuses such a directory. |
+| `cwdRequired` | `false` | Refuse to run from `/`, `$HOME`, or a path outside `[A-Za-z0-9_/.-]`. Otherwise the tool runs without the directory. A stand-down follows the same rule: it refuses when this is set, and otherwise runs the tool from a new empty directory. |
 | `network` | `false` | Share the host network. |
 | `extraRoBinds`, `extraRwBinds` | `[ ]` | Extra paths mounted read-only or read-write when they exist. |
 | `passEnv` | `[ ]` | Environment variables passed through when set. Every other variable is cleared. |
