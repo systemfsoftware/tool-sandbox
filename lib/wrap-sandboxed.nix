@@ -12,6 +12,8 @@ pkgs:
 }:
 
 assert builtins.elem cwdAccess [ "ro" "rw" "none" ];
+assert builtins.match "[A-Za-z0-9_.-]+" name != null;
+assert builtins.all (v: builtins.match "[A-Za-z_][A-Za-z0-9_]*" v != null) passEnv;
 
 let
   inherit (pkgs) lib;
@@ -19,9 +21,15 @@ let
 
   guard = ''
     safe_cwd() {
-      home_real="$(cd "$HOME" 2>/dev/null && pwd -P)"
+      home_real=""
+      [ -n "''${HOME-}" ] && home_real="$(cd "$HOME" 2>/dev/null && pwd -P)"
       case "$1" in
-        "" | / | "$HOME" | "''${HOME%/}" | "$home_real" | "''${home_real%/}") return 1 ;;
+        "" | /) return 1 ;;
+      esac
+      for h in "''${HOME-}" "''${HOME%/}" "$home_real" "''${home_real%/}"; do
+        [ -n "$h" ] && [ "$1" = "$h" ] && return 1
+      done
+      case "$1" in
         *[!A-Za-z0-9_/.-]*) return 1 ;;
       esac
       return 0
@@ -41,7 +49,7 @@ let
     [ -n "''${${v}+x}" ] && envs+=(${q v}="''${${v}}")
   '') passEnv;
 
-  standDown = probe: ''
+  standDown = { probe, env }: ''
     if [ "''${SANDBOX_DELEGATED-}" = 1 ]; then
   '' + (if !allowDelegation then ''
       echo ${q name}": refusing to stand down sandbox: SANDBOX_DELEGATED=1 is set, but this tool never delegates its sandbox" >&2
@@ -57,7 +65,7 @@ let
       fi
       envs=()
       ${keepEnv}
-      exec env -i ''${envs[@]+"''${envs[@]}"} ${q binary} "$@"
+      exec ${env} -i ''${envs[@]+"''${envs[@]}"} ${q binary} "$@"
   '') + ''
     fi
   '';
@@ -70,7 +78,7 @@ let
 
   linux = pkgs.writeShellScriptBin name ''
     ${guard}
-    ${standDown "${pkgs.util-linux}/bin/unshare --user --mount ${pkgs.coreutils}/bin/true 2>/dev/null"}
+    ${standDown { probe = "${pkgs.util-linux}/bin/unshare --user --mount ${pkgs.coreutils}/bin/true 2>/dev/null"; env = "${pkgs.coreutils}/bin/env"; }}
     args=(
       --ro-bind /nix/store /nix/store
       --dev /dev --tmpfs /tmp
@@ -136,17 +144,13 @@ let
 
   darwin = pkgs.writeShellScriptBin name ''
     ${guard}
-    ${standDown "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null"}
-    profile=$(cat ${seatbelt})
+    ${standDown { probe = "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null"; env = "/usr/bin/env"; }}
+    profile=$(/bin/cat ${seatbelt})
     ${darwinCwd}
     envs=()
     ${keepEnv}
-    err=$(mktemp "''${TMPDIR:-/tmp}/${name}.XXXXXX")
-    trap 'rm -f "$err"' EXIT INT TERM
-    /usr/bin/env -i ''${envs[@]+"''${envs[@]}"} /usr/bin/sandbox-exec -p "$profile" -- ${q binary} "$@" 2>"$err"
-    status=$?
-    grep -vF 'sandbox-exec is deprecated' "$err" >&2
-    exit $status
+    exec /usr/bin/env -i ''${envs[@]+"''${envs[@]}"} /usr/bin/sandbox-exec -p "$profile" -- ${q binary} "$@" \
+      2> >(/usr/bin/grep -vF 'sandbox-exec is deprecated' >&2)
   '';
 in
 if pkgs.stdenv.hostPlatform.isLinux then linux

@@ -25,11 +25,9 @@
         };
       };
 
-      packages = forEach linux (pkgs: { seccomp-deny-ns = seccompDenyNs pkgs; });
-
       checks = forEach linux (pkgs:
         let mk = self.lib.mkSandboxChecks pkgs; in
-        mk { name = "readonly"; passEnv = [ "TOOL_SANDBOX_PASS" ]; cwdRequired = true; }
+        mk { name = "readonly"; passEnv = [ "TOOL_SANDBOX_PASS" "TOOL_SANDBOX_PASS_TWO" ]; cwdRequired = true; }
         // mk { name = "writable"; cwdAccess = "rw"; }
         // mk { name = "nocwd"; cwdAccess = "none"; }
         // mk { name = "nodelegation"; allowDelegation = false; }
