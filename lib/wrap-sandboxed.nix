@@ -61,7 +61,7 @@ let
       fi
       # The guard already refused an unsafe directory when cwdRequired; an optional tool
       # runs from an empty directory, as it does inside the sandbox, never from / or $HOME.
-      [ "$cwd_ok" = 1 ] || cd "$(${mktemp} -d)" || exit 1
+      if [ "$cwd_ok" != 1 ]; then empty="$(${mktemp} -d)" && cd "$empty" || exit 1; fi
       if [ "''${SANDBOX_WRAPPER_DEBUG-}" = 1 ]; then
         echo ${q name}": inner sandbox stood down (delegated, nesting forbidden, environment scrubbed)" >&2
       fi

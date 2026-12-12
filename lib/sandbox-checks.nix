@@ -98,7 +98,8 @@ in
       (cd / && ! SANDBOX_DELEGATED=1 ${deny} ${w} none >/dev/null 2>&1) || fail "cwdRequired, yet a stand-down ran from /"
     '' else ''
       (cd / && SANDBOX_DELEGATED=1 ${deny} ${w} cwd-empty) >/dev/null || fail "an optional-cwd stand-down from / did not run in an empty directory"
-      (cd "$HOME" 2>/dev/null || exit 0; SANDBOX_DELEGATED=1 ${deny} ${w} cwd-empty) >/dev/null || fail "an optional-cwd stand-down from HOME did not run in an empty directory"
+      mkdir "$NIX_BUILD_TOP/home" && touch "$NIX_BUILD_TOP/home/file"
+      (cd "$NIX_BUILD_TOP/home" && HOME="$NIX_BUILD_TOP/home" SANDBOX_DELEGATED=1 ${deny} ${w} cwd-empty) >/dev/null || fail "an optional-cwd stand-down from HOME did not run in an empty directory"
     '') + ''
     '' + lib.optionalString (passEnv != [ ]) ''
       SANDBOX_DELEGATED=1 ${lib.concatMapStrings (v: "${v}=kept ") passEnv}${deny} ${w} pass ${lib.concatStringsSep " " passEnv} >/dev/null || fail "a stand-down dropped a passEnv variable"

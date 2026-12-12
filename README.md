@@ -66,7 +66,7 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 - **`confines`:** without the signal, the probe cannot read outside the working directory, cannot write a read-only one, and sees no ambient variable.
 - **`refuses-signal-without-outer-sandbox`:** with the signal and no outer sandbox, the wrapper exits 126 and the probe never runs.
 - **`fails-closed-when-nesting-is-denied`:** without the signal, under a filter that denies the namespace calls, the run fails.
-- **`stands-down-under-outer-sandbox`:** with the signal, under that filter, the probe runs. The check verifies the probe's output, the empty stderr, the scrubbed environment, the one debug line, the refusal from `/`, and the declared `passEnv`. With `allowDelegation = false`, it verifies exit 126 instead.
+- **`stands-down-under-outer-sandbox`:** with the signal, under that filter, the probe runs. The check verifies the probe's output, the empty stderr, the scrubbed environment, the one debug line, the refusal from `/` and `$HOME` when `cwdRequired` is set (otherwise the run from a new empty directory), and the declared `passEnv`. With `allowDelegation = false`, it verifies exit 126 instead.
 
 The outer filter is `seccomp-deny-ns` (`checks/seccomp-deny-ns.c`). It denies `mount`, `umount2`, `unshare`, `setns` and `pivot_root` with `EPERM`, then runs a command, so the checks need no outer sandbox to be installed.
 
