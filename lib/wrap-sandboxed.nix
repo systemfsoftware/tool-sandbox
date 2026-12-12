@@ -49,7 +49,7 @@ let
     [ -n "''${${v}+x}" ] && envs+=(${q v}="''${${v}}")
   '') passEnv;
 
-  standDown = { probe, env }: ''
+  standDown = { probe, env, mktemp }: ''
     if [ "''${SANDBOX_DELEGATED-}" = 1 ]; then
   '' + (if !allowDelegation then ''
       echo ${q name}": refusing to stand down sandbox: SANDBOX_DELEGATED=1 is set, but this tool never delegates its sandbox" >&2
@@ -59,7 +59,9 @@ let
         echo ${q name}": refusing to stand down sandbox: SANDBOX_DELEGATED=1 is set, but no outer sandbox forbids nesting here. Unset SANDBOX_DELEGATED on unsandboxed hosts." >&2
         exit 126
       fi
-      [ "$cwd_ok" = 1 ] || refuse_cwd "$real"
+      # The guard already refused an unsafe directory when cwdRequired; an optional tool
+      # runs from an empty directory, as it does inside the sandbox, never from / or $HOME.
+      if [ "$cwd_ok" != 1 ]; then empty="$(${mktemp} -d)" && cd "$empty" || exit 1; fi
       if [ "''${SANDBOX_WRAPPER_DEBUG-}" = 1 ]; then
         echo ${q name}": inner sandbox stood down (delegated, nesting forbidden, environment scrubbed)" >&2
       fi
@@ -78,7 +80,7 @@ let
 
   linux = pkgs.writeShellScriptBin name ''
     ${guard}
-    ${standDown { probe = "${pkgs.util-linux}/bin/unshare --user --mount ${pkgs.coreutils}/bin/true 2>/dev/null"; env = "${pkgs.coreutils}/bin/env"; }}
+    ${standDown { probe = "${pkgs.util-linux}/bin/unshare --user --mount ${pkgs.coreutils}/bin/true 2>/dev/null"; env = "${pkgs.coreutils}/bin/env"; mktemp = "${pkgs.coreutils}/bin/mktemp"; }}
     args=(
       --ro-bind /nix/store /nix/store
       --dev /dev --tmpfs /tmp
@@ -144,7 +146,7 @@ let
 
   darwin = pkgs.writeShellScriptBin name ''
     ${guard}
-    ${standDown { probe = "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null"; env = "/usr/bin/env"; }}
+    ${standDown { probe = "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true 2>/dev/null"; env = "/usr/bin/env"; mktemp = "/usr/bin/mktemp"; }}
     profile=$(/bin/cat ${seatbelt})
     ${darwinCwd}
     envs=()

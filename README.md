@@ -53,7 +53,7 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 | `name` | required | The executable's name. |
 | `binary` | required | Absolute path of the real executable. |
 | `cwdAccess` | `"ro"` | `"ro"`, `"rw"`, or `"none"`: how the working directory is mounted. |
-| `cwdRequired` | `false` | Refuse to run from `/`, `$HOME`, or a path outside `[A-Za-z0-9_/.-]`. Otherwise the tool runs without the directory. A stand-down always refuses such a directory. |
+| `cwdRequired` | `false` | Refuse to run from `/`, `$HOME`, or a path outside `[A-Za-z0-9_/.-]`. Otherwise the tool runs without the directory. A stand-down follows the same rule: it refuses when this is set, and otherwise runs the tool from a new empty directory. |
 | `network` | `false` | Share the host network. |
 | `extraRoBinds`, `extraRwBinds` | `[ ]` | Extra paths mounted read-only or read-write when they exist. |
 | `passEnv` | `[ ]` | Environment variables passed through when set. Every other variable is cleared. |
@@ -66,7 +66,7 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 - **`confines`:** without the signal, the probe cannot read outside the working directory, cannot write a read-only one, and sees no ambient variable.
 - **`refuses-signal-without-outer-sandbox`:** with the signal and no outer sandbox, the wrapper exits 126 and the probe never runs.
 - **`fails-closed-when-nesting-is-denied`:** without the signal, under a filter that denies the namespace calls, the run fails.
-- **`stands-down-under-outer-sandbox`:** with the signal, under that filter, the probe runs. The check verifies the probe's output, the empty stderr, the scrubbed environment, the one debug line, the refusal from `/`, and the declared `passEnv`. With `allowDelegation = false`, it verifies exit 126 instead.
+- **`stands-down-under-outer-sandbox`:** with the signal, under that filter, the probe runs. The check verifies the probe's output, the empty stderr, the scrubbed environment, the one debug line, the refusal from `/` and `$HOME` when `cwdRequired` is set (otherwise the run from a new empty directory), and the declared `passEnv`. With `allowDelegation = false`, it verifies exit 126 instead.
 
 The outer filter is `seccomp-deny-ns` (`checks/seccomp-deny-ns.c`). It denies `mount`, `umount2`, `unshare`, `setns` and `pivot_root` with `EPERM`, then runs a command, so the checks need no outer sandbox to be installed.
 
