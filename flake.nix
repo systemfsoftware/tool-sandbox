@@ -18,6 +18,7 @@
     {
       lib = {
         wrapSandboxed = pkgs: import ./lib/wrap-sandboxed.nix pkgs;
+        delegationGate = pkgs: import ./lib/delegation-gate.nix pkgs;
         mkSandboxChecks = pkgs: import ./lib/sandbox-checks.nix {
           inherit pkgs;
           wrapSandboxed = self.lib.wrapSandboxed pkgs;
@@ -32,8 +33,16 @@
         // mk { name = "nocwd"; cwdAccess = "none"; }
         // mk { name = "nodelegation"; allowDelegation = false; }
         // mk { name = "network"; network = true; extraRoBinds = [ "/etc/resolv.conf" ]; }
+        // {
+          delegation-gate = import ./checks/delegation-gate.nix {
+            inherit pkgs;
+            delegationGate = self.lib.delegationGate pkgs;
+            seccompDenyNs = seccompDenyNs pkgs;
+          };
+        }
       ) // forEach darwin (pkgs: {
         wrapper-evaluates = (self.lib.wrapSandboxed pkgs) { name = "probe"; binary = "/usr/bin/true"; };
+        delegation-gate-evaluates = (self.lib.delegationGate pkgs) { name = "probe"; };
       });
     };
 }

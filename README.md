@@ -59,6 +59,27 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 | `passEnv` | `[ ]` | Environment variables passed through when set. Every other variable is cleared. |
 | `allowDelegation` | `true` | `false` means the tool never stands down. |
 
+## A sandbox you build yourself
+
+A wrapper that `wrapSandboxed` cannot express can still take the same decision. Examples are an egress proxy, published ports, or flags parsed at run time. `lib.delegationGate pkgs { name; allowDelegation ? true; }` builds `bin/<name>-delegation-gate`, which sets no environment and runs nothing:
+
+| Exit | Meaning |
+|---|---|
+| `0` | Stand down: `SANDBOX_DELEGATED=1` is set and the outer sandbox forbids nesting. |
+| `1` | No signal: build your sandbox as usual. |
+| `126` | Refuse: the signal is set where nesting works, or `allowDelegation = false`. The gate has printed why. |
+
+```sh
+rc=0; "$gate" || rc=$?
+case $rc in
+  0) exec env -i PATH="$PATH" "$@" ;;  # stand down: scrub the environment yourself
+  1) ;;                                 # sandbox as usual below
+  *) exit "$rc" ;;
+esac
+```
+
+`wrapSandboxed` calls the same gate.
+
 ## Checks
 
 `mkSandboxChecks` returns four check derivations for a wrapped probe:
@@ -67,6 +88,8 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 - **`refuses-signal-without-outer-sandbox`:** with the signal and no outer sandbox, the wrapper exits 126 and the probe never runs.
 - **`fails-closed-when-nesting-is-denied`:** without the signal, under a filter that denies the namespace calls, the run fails.
 - **`stands-down-under-outer-sandbox`:** with the signal, under that filter, the probe runs. The check verifies the probe's output, the empty stderr, the scrubbed environment, the one debug line, the refusal from `/` and `$HOME` when `cwdRequired` is set (otherwise the run from a new empty directory), and the declared `passEnv`. With `allowDelegation = false`, it verifies exit 126 instead.
+
+`checks.<system>.delegation-gate` checks the gate's three exits, with and without the filter.
 
 The outer filter is `seccomp-deny-ns` (`checks/seccomp-deny-ns.c`). It denies `mount`, `umount2`, `unshare`, `setns` and `pivot_root` with `EPERM`, then runs a command, so the checks need no outer sandbox to be installed.
 
