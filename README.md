@@ -73,7 +73,7 @@ A wrapper that `wrapSandboxed` cannot express can still take the same decision. 
 rc=0; "$gate" || rc=$?
 case $rc in
   0) # stand down: apply your working-directory policy, then scrub the environment yourself
-     cd "$checked_dir" && exec env -i PATH="$PATH" "$@" ;;
+     cd -- "${checked_dir:?}" && exec env -i PATH="$PATH" "$@" ;;
   1) ;;                                 # sandbox as usual below
   *) exit "$rc" ;;
 esac
