@@ -61,7 +61,7 @@ Pass `mkSandboxChecks` the same arguments as `wrapSandboxed`, without `binary`. 
 
 ## A sandbox you build yourself
 
-A wrapper that `wrapSandboxed` cannot express can still take the same decision. Examples are an egress proxy, published ports, or flags parsed at run time. `lib.delegationGate pkgs { name; allowDelegation ? true; }` builds `bin/<name>-delegation-gate`, which sets no environment and runs nothing:
+A wrapper that `wrapSandboxed` cannot express can still take the same decision. Examples are an egress proxy, published ports, or flags parsed at run time. `lib.delegationGate pkgs { name; allowDelegation ? true; }` builds `bin/<name>-delegation-gate`, which only decides: it reads `SANDBOX_DELEGATED`, runs the nesting probe, and changes no environment or directory:
 
 | Exit | Meaning |
 |---|---|
@@ -72,7 +72,8 @@ A wrapper that `wrapSandboxed` cannot express can still take the same decision. 
 ```sh
 rc=0; "$gate" || rc=$?
 case $rc in
-  0) exec env -i PATH="$PATH" "$@" ;;  # stand down: scrub the environment yourself
+  0) # stand down: apply your working-directory policy, then scrub the environment yourself
+     cd "$checked_dir" && exec env -i PATH="$PATH" "$@" ;;
   1) ;;                                 # sandbox as usual below
   *) exit "$rc" ;;
 esac
